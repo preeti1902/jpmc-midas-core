@@ -7,6 +7,7 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class KafkaProducer {
+    static int count = 0;
     private final String topic;
     private final KafkaTemplate<String, Transaction> kafkaTemplate;
 

@@ -25,8 +25,9 @@ class TaskTwoTests {
         String[] transactionLines = fileLoader.loadStrings("/test_data/poiuytrewq.uiop");
         for (String transactionLine : transactionLines) {
             kafkaProducer.send(transactionLine);
+            Thread.sleep(100);
         }
-        Thread.sleep(2000);
+        Thread.sleep(1000);
         logger.info("----------------------------------------------------------");
         logger.info("----------------------------------------------------------");
         logger.info("----------------------------------------------------------");
