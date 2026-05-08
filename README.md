@@ -98,37 +98,6 @@ forage-midas/
 
 ---
 
-## 🚀 Running the Project
-
-### Prerequisites
-- Java 17+
-- Maven 3.8+
-
-### Steps
-
-1. **Clone the repository**
-   ```bash
-   git clone https://github.com/preeti1902/jpmc-midas-core.git
-   cd jpmc-midas-core
-   ```
-
-2. **Start the Incentive API** (required for Task 3+)
-   ```bash
-   java -jar services/transaction-incentive-api.jar
-   ```
-
-3. **Run the application**
-   ```bash
-   ./mvnw spring-boot:run
-   ```
-
-4. **Run the tests**
-   ```bash
-   ./mvnw test
-   ```
-
----
-
 ## 👩‍💻 Author
 
 **Preeti Kumari**  
