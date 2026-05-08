@@ -1,7 +1,5 @@
-# Midas
 # JPMorgan Chase & Co. - Software Engineering Virtual Experience (Forage)
 
-![JPMorgan Chase](https://img.shields.io/badge/JPMorgan%20Chase-Forage-003087?style=for-the-badge&logo=jpmorgan&logoColor=white)
 ![Java](https://img.shields.io/badge/Java-Spring%20Boot-6DB33F?style=for-the-badge&logo=springboot&logoColor=white)
 ![Kafka](https://img.shields.io/badge/Apache-Kafka-231F20?style=for-the-badge&logo=apachekafka&logoColor=white)
 ![Maven](https://img.shields.io/badge/Build-Maven-C71A36?style=for-the-badge&logo=apachemaven&logoColor=white)
