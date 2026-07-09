@@ -7,80 +7,109 @@
 ---
 
 ## 📌 Overview
+PayFlow is a backend microservice built to process high-volume financial transactions asynchronously using Apache Kafka. The system consumes transaction events from a Kafka topic, validates them, persists them to a relational database, enriches balances by calling an external Incentive API, and exposes REST endpoints for querying user balances and transaction history.
 
-This project was completed as part of **JPMorgan Chase & Co.'s Software Engineering Virtual Experience Program** on [Forage](https://www.theforage.com/). The simulation involved building and extending a Spring Boot microservice called **Midas Core** — a transaction processing system that integrates Kafka messaging, database persistence, external API communication, and REST endpoint development.
+The project demonstrates an event-driven architecture where the write path (Kafka → processing → persistence) is fully decoupled from the read path (REST API → query → response) — a pattern commonly used in fintech systems like payment processors and wallet services.
+
+---
+
+⚙️ System Architecture
+
+┌─────────────────────────────────────────────────────────────────┐
+│                        WRITE PATH                               │
+│                                                                 │
+│   Kafka Topic          Spring Boot Application                  │
+│  ┌──────────┐   msg   ┌──────────────────────────────────────┐ │
+│  │transaction│ ──────▶│ TransactionListener (Kafka Consumer) │ │
+│  │  -topic  │         └──────────────┬───────────────────────┘ │
+│  └──────────┘                        │                          │
+│                                      ▼                          │
+│                         ┌────────────────────────┐             │
+│                         │   TransactionService   │             │
+│                         │  • Validate sender     │             │
+│                         │  • Check balance       │             │
+│                         │  • Apply transaction   │             │
+│                         └────────┬───────────────┘             │
+│                                  │                              │
+│                    ┌─────────────┴──────────────┐              │
+│                    ▼                             ▼              │
+│        ┌───────────────────┐      ┌─────────────────────────┐  │
+│        │  DatabaseConduit  │      │   IncentiveApiClient    │  │
+│        │  Persist records  │      │   POST /api/incentive   │  │
+│        │  Update balances  │      │   Add incentive amount  │  │
+│        └─────────┬─────────┘      └─────────────────────────┘  │
+│                  │                                               │
+│                  ▼                                               │
+│        ┌───────────────────┐                                    │
+│        │    H2 Database    │                                    │
+│        │  user_record      │                                    │
+│        │  transaction_     │                                    │
+│        │  record           │                                    │
+│        └───────────────────┘                                    │
+└─────────────────────────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────────────┐
+│                        READ PATH                                │
+│                                                                 │
+│   Client              REST Layer            Database            │
+│  ┌──────┐  GET       ┌─────────────────┐  ┌───────────────┐   │
+│  │      │──────────▶ │BalanceController│─▶│ UserRepository│   │
+│  │      │  /balance  └─────────────────┘  └───────────────┘   │
+│  │      │                                                       │
+│  │      │  GET       ┌──────────────────────┐  ┌────────────┐  │
+│  │      │──────────▶ │TransactionController │─▶│Transaction │  │
+│  │      │  /history  └──────────────────────┘  │Repository  │  │
+│  └──────┘                                       └────────────┘  │
+└─────────────────────────────────────────────────────────────────┘
 
 ---
 
 ## 🏗️ Project Structure
 
 ```
-forage-midas/
+PayFlow/
 ├── src/
 │   ├── main/java/com/jpmc/midascore/
+│   │   │
 │   │   ├── component/
-│   │   │   └── DatabaseConduit.java
-│   │   ├── entity/
-│   │   │   ├── TransactionRecord.java
-│   │   │   └── UserRecord.java
-│   │   ├── foundation/
-│   │   │   ├── Balance.java
-│   │   │   ├── Incentive.java
-│   │   │   └── Transaction.java
-│   │   ├── repository/
-│   │   │   ├── TransactionRepository.java
-│   │   │   └── UserRepository.java
-│   │   ├── BalanceController.java
-│   │   ├── IncentiveApiClient.java
-│   │   ├── MidasCoreApplication.java
-│   │   ├── TransactionListener.java
-│   │   └── TransactionService.java
-│   └── test/java/com/jpmc/midascore/
-│       ├── BalanceQuerier.java
-│       ├── FileLoader.java
-│       ├── KafkaProducer.java
-│       ├── TaskOneTests.java
-│       ├── TaskTwoTests.java
-│       ├── TaskThreeTests.java
-│       ├── TaskFourTests.java
-│       ├── TaskFiveTests.java
-│       └── UserPopulator.java
+│   │   │   └── DatabaseConduit.java        # Handles DB write operations
+│   │   │
+│   │   ├── entity/                          # JPA-managed DB tables
+│   │   │   ├── TransactionRecord.java       # Maps to transaction_record table
+│   │   │   └── UserRecord.java             # Maps to user_record table
+│   │   │
+│   │   ├── foundation/                      # DTOs / value objects
+│   │   │   ├── Balance.java                # Balance response model
+│   │   │   ├── Incentive.java              # Incentive API response model
+│   │   │   └── Transaction.java            # Kafka message model
+│   │   │
+│   │   ├── repository/                      # Spring Data JPA interfaces
+│   │   │   ├── TransactionRepository.java  # Query transaction_record
+│   │   │   └── UserRepository.java         # Query user_record
+│   │   │
+│   │   ├── BalanceController.java          # GET /api/balance endpoint
+│   │   ├── TransactionController.java      # GET /api/transactions/history
+│   │   ├── IncentiveApiClient.java         # RestTemplate → Incentive API
+│   │   ├── PayFlowApplication.java       # Spring Boot entry point
+│   │   ├── TransactionListener.java        # @KafkaListener — entry point
+│   │   └── TransactionService.java         # Core business logic
+│   │
+│   └── test/java/com/PayFlow/
+│       ├── BalanceQuerier.java             # Test helper: query balance
+│       ├── FileLoader.java                 # Test helper: load test data
+│       ├── KafkaProducer.java              # Test helper: produce messages
+│       ├── UserPopulator.java              # Test helper: seed users
+│       ├── TaskOneTests.java               # Kafka consumption tests
+│       ├── TaskTwoTests.java               # Validation & persistence tests
+│       ├── TaskThreeTests.java             # Incentive API tests
+│       ├── TaskFourTests.java              # Balance endpoint tests
+│       └── TaskFiveTests.java              # Full end-to-end tests
+│
 ├── services/
-│   └── transaction-incentive-api.jar
-├── application.yml
-└── pom.xml
+│   └── transaction-incentive-api.jar       # External Incentive API (local)
+├── application.yml                          # Kafka + DB + server config
+└── pom.xml                                 # Maven dependencies
 ```
-
----
-
-## ✅ Tasks Completed
-
-### Task 1 — Kafka Integration
-- Integrated **Apache Kafka** into a Spring Boot microservice
-- Configured a Kafka listener (`TransactionListener`) to consume high-volume transaction messages from a configurable topic
-- Used the **embedded Kafka test framework** to simulate and verify message consumption
-
-### Task 2 — Transaction Validation & Database Persistence
-- Implemented transaction validation logic to ensure only valid transactions are processed
-- Used **Spring Data JPA** with an **H2 in-memory SQL database** for persistence
-- Modeled database entities (`UserRecord`, `TransactionRecord`) with relational mappings
-- Implemented balance update logic across User records after each transaction
-
-### Task 3 — External Incentive API Integration
-- Connected the service to an external **REST Incentive API** using `RestTemplate`
-- Built `IncentiveApiClient` to send transaction data and receive incentive responses
-- Incorporated incentive amounts into the final balance calculation within transactional workflows
-
-### Task 4 — REST Balance Endpoint
-- Developed a REST endpoint (`BalanceController`) for querying individual user balances
-- Returns JSON responses through a Spring MVC controller
-- Maintained clean **architectural separation** between controller, service, and data layers
-
-### Task 5 — Testing & Verification
-- Verified full system behavior using **Maven test suites** (`TaskOneTests` through `TaskFiveTests`)
-- Used debugger-driven inspection to trace message flow from Kafka ingestion → validation → persistence → API call → balance update
-- Ensured reliability across all layers: message ingestion, database operations, and external API interactions
-
 ---
 
 ## 🛠️ Tech Stack
@@ -95,6 +124,17 @@ forage-midas/
 | RestTemplate | External REST API communication |
 | Maven | Build and dependency management |
 | JUnit 5 | Unit and integration testing |
+|Embedded Kafka | Kafka testing without a broker
+
+---
+
+🔑 Key Design Decisions
+
+Why Kafka for transaction ingestion?
+Kafka decouples the transaction producer from the consumer. The processing service can go down and restart without losing messages — Kafka holds them until they're consumed. This is critical for financial systems where no transaction should be dropped.
+
+Why separate write path and read path?
+The write path (Kafka → DB) and read path (REST → DB) operate independently. This means read-heavy traffic doesn't block transaction processing, and each path can be scaled or modified without affecting the other. This is a simplified form of CQRS (Command Query Responsibility Segregation).
 
 ---
 
@@ -105,4 +145,3 @@ forage-midas/
 
 ---
 
-*Completed via [JPMorgan Chase Software Engineering Virtual Experience](https://www.theforage.com/) on Forage*
