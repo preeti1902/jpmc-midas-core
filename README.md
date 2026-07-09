@@ -13,54 +13,50 @@ The project demonstrates an event-driven architecture where the write path (Kafk
 
 ---
 
-⚙️ System Architecture
+# Midas Core — Event-Driven Transaction Processing Microservice
 
-┌─────────────────────────────────────────────────────────────────┐
-│                        WRITE PATH                               │
-│                                                                 │
-│   Kafka Topic          Spring Boot Application                  │
-│  ┌──────────┐   msg   ┌──────────────────────────────────────┐ │
-│  │transaction│ ──────▶│ TransactionListener (Kafka Consumer) │ │
-│  │  -topic  │         └──────────────┬───────────────────────┘ │
-│  └──────────┘                        │                          │
-│                                      ▼                          │
-│                         ┌────────────────────────┐             │
-│                         │   TransactionService   │             │
-│                         │  • Validate sender     │             │
-│                         │  • Check balance       │             │
-│                         │  • Apply transaction   │             │
-│                         └────────┬───────────────┘             │
-│                                  │                              │
-│                    ┌─────────────┴──────────────┐              │
-│                    ▼                             ▼              │
-│        ┌───────────────────┐      ┌─────────────────────────┐  │
-│        │  DatabaseConduit  │      │   IncentiveApiClient    │  │
-│        │  Persist records  │      │   POST /api/incentive   │  │
-│        │  Update balances  │      │   Add incentive amount  │  │
-│        └─────────┬─────────┘      └─────────────────────────┘  │
-│                  │                                               │
-│                  ▼                                               │
-│        ┌───────────────────┐                                    │
-│        │    H2 Database    │                                    │
-│        │  user_record      │                                    │
-│        │  transaction_     │                                    │
-│        │  record           │                                    │
-│        └───────────────────┘                                    │
-└─────────────────────────────────────────────────────────────────┘
+![Java](https://img.shields.io/badge/Java-17-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white)
+![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.x-6DB33F?style=for-the-badge&logo=springboot&logoColor=white)
+![Apache Kafka](https://img.shields.io/badge/Apache-Kafka-231F20?style=for-the-badge&logo=apachekafka&logoColor=white)
+![Maven](https://img.shields.io/badge/Build-Maven-C71A36?style=for-the-badge&logo=apachemaven&logoColor=white)
+![H2](https://img.shields.io/badge/Database-H2-003545?style=for-the-badge)
 
-┌─────────────────────────────────────────────────────────────────┐
-│                        READ PATH                                │
-│                                                                 │
-│   Client              REST Layer            Database            │
-│  ┌──────┐  GET       ┌─────────────────┐  ┌───────────────┐   │
-│  │      │──────────▶ │BalanceController│─▶│ UserRepository│   │
-│  │      │  /balance  └─────────────────┘  └───────────────┘   │
-│  │      │                                                       │
-│  │      │  GET       ┌──────────────────────┐  ┌────────────┐  │
-│  │      │──────────▶ │TransactionController │─▶│Transaction │  │
-│  │      │  /history  └──────────────────────┘  │Repository  │  │
-│  └──────┘                                       └────────────┘  │
-└─────────────────────────────────────────────────────────────────┘
+---
+
+## 📌 Overview
+
+**Midas Core** is a backend microservice built to process high-volume financial transactions asynchronously using Apache Kafka. The system consumes transaction events from a Kafka topic, validates them, persists them to a relational database, enriches balances by calling an external Incentive API, and exposes REST endpoints for querying user balances and transaction history.
+
+The project demonstrates an **event-driven architecture** where the write path (Kafka → processing → persistence) is fully decoupled from the read path (REST API → query → response) — a pattern commonly used in fintech systems like payment processors and wallet services.
+
+---
+
+## ⚙️ System Architecture
+
+### Write Path — Kafka to Database
+
+```mermaid
+flowchart TD
+    A([Kafka Topic\ntransaction-topic]) -->|Deserialize message| B[TransactionListener\nKafka Consumer]
+    B --> C[TransactionService\nValidate · Check Balance · Apply]
+    C --> D[DatabaseConduit\nPersist TransactionRecord\nUpdate UserRecord balance]
+    C --> E[IncentiveApiClient\nPOST /api/incentive\nFetch incentive amount]
+    E -->|Incentive amount| D
+    D --> F[(H2 Database\nuser_record\ntransaction_record)]
+```
+
+### Read Path — REST API
+
+```mermaid
+flowchart LR
+    Client -->|GET /api/balance?userId=X| BC[BalanceController]
+    BC --> UR[(UserRepository)]
+    UR -->|Balance JSON| Client
+
+    Client -->|GET /api/transactions/history?userId=X| TC[TransactionController]
+    TC --> TR[(TransactionRepository)]
+    TR -->|Transaction list JSON| Client
+```
 
 ---
 
@@ -69,7 +65,7 @@ The project demonstrates an event-driven architecture where the write path (Kafk
 ```
 PayFlow/
 ├── src/
-│   ├── main/java/com/jpmc/midascore/
+│   ├── main/java/com/PayFlow/
 │   │   │
 │   │   ├── component/
 │   │   │   └── DatabaseConduit.java        # Handles DB write operations
